@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Magic Trash — ¡Clasifica la Basura!</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800;900&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --organico: #e67e22;
+    --papel: #3498db;
+    --plastico: #27ae60;
+    --general: #7f8c8d;
+    --bg: #1a1a2e;
+    --bg2: #16213e;
+    --star: #f1c40f;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: var(--bg);
+    min-height: 100vh;
+    overflow-x: hidden;
+    touch-action: none;
+  }
+
+  /* ── STARS BACKGROUND ── */
+  .stars {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background: radial-gradient(ellipse at 20% 50%, #1a1a4e 0%, #0a0a1a 100%);
+    overflow: hidden;
+  }
+  .star {
+    position: absolute;
+    border-radius: 50%;
+    background: white;
+    animation: twinkle 2s infinite alternate;
+  }
+
+  @keyframes twinkle { from { opacity: 0.2; } to { opacity: 1; } }
+
+  /* ── SCREENS ── */
+  .screen {
+    position: fixed; inset: 0; z-index: 10;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 20px;
+    transition: opacity 0.4s, transform 0.4s;
+  }
+  .screen.hidden { opacity: 0; pointer-events: none; transform: scale(0.95); }
+
+  /* ── INTRO SCREEN ── */
+  #intro {
+    background: linear-gradient(160deg, #1a1a4e 0%, #0d0d2b 100%);
+    text-align: center;
+  }
+  .logo-title {
+    font-family: 'Baloo 2', cursive;
+    font-size: clamp(2.2rem, 9vw, 3.5rem);
+    color: white;
+    text-shadow: 0 0 30px rgba(255,200,0,0.6);
+    line-height: 1.1;
+  }
+  .logo-emoji { font-size: clamp(4rem, 18vw, 7rem); display: block; margin-bottom: 10px;
+    animation: bounce 1s infinite alternate; }
+  @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-12px); } }
+
+  .intro-sub {
+    color: #a0c4ff;
+    font-size: clamp(1rem, 4vw, 1.3rem);
+    margin: 14px 0 30px;
+    font-weight: 700;
+  }
+
+  .btn-play {
+    font-family: 'Baloo 2', cursive;
+    font-size: clamp(1.3rem, 5vw, 1.8rem);
+    font-weight: 900;
+    padding: 16px 50px;
+    border-radius: 50px;
+    border: none;
+    background: linear-gradient(135deg, #f1c40f, #e67e22);
+    color: #1a1a2e;
+    cursor: pointer;
+    box-shadow: 0 6px 25px rgba(241,196,15,0.5);
+    animation: pulse-btn 1.5s infinite;
+  }
+  @keyframes pulse-btn {
+    0%,100% { transform: scale(1); box-shadow: 0 6px 25px rgba(241,196,15,0.5); }
+    50% { transform: scale(1.05); box-shadow: 0 8px 35px rgba(241,196,15,0.8); }
+  }
+
+  /* ── GAME SCREEN ── */
+  #game {
+    background: transparent;
+    flex-direction: column;
+    justify-content: flex-start;
+    padding: 10px 8px;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .hud {
+    width: 100%; max-width: 420px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 14px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 20px;
+    margin-bottom: 12px;
+    backdrop-filter: blur(6px);
+  }
+  .hud-score {
+    font-family: 'Baloo 2', cursive;
+    font-size: 1.3rem;
+    color: var(--star);
+    font-weight: 900;
+  }
+  .hud-lives { font-size: 1.3rem; letter-spacing: 2px; }
+  .progress-bar-wrap {
+    width: 100%; max-width: 420px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 20px;
+    height: 10px;
+    margin-bottom: 14px;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    border-radius: 20px;
+    background: linear-gradient(90deg, #f1c40f, #e67e22);
+    transition: width 0.4s ease;
+    width: 0%;
+  }
+
+  /* ── TRASH ITEM ── */
+  .trash-stage {
+    display: flex; flex-direction: column; align-items: center;
+    margin-bottom: 10px;
+  }
+  .trash-question {
+    color: #cde; font-weight: 700; font-size: clamp(0.85rem, 3.5vw, 1rem);
+    margin-bottom: 8px;
+  }
+  .trash-item {
+    width: clamp(100px, 28vw, 130px);
+    height: clamp(100px, 28vw, 130px);
+    border-radius: 20px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 4px;
+    background: rgba(255,255,255,0.12);
+    border: 3px dashed rgba(255,255,255,0.3);
+    font-size: clamp(3rem, 12vw, 4.5rem);
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    transition: transform 0.15s, box-shadow 0.15s;
+    position: relative;
+    z-index: 100;
+  }
+  .trash-item.dragging {
+    transform: scale(1.15) rotate(5deg);
+    box-shadow: 0 16px 40px rgba(0,0,0,0.6);
+    opacity: 0.9;
+    cursor: grabbing;
+  }
+  .trash-item-name {
+    font-size: clamp(0.6rem, 2.5vw, 0.75rem);
+    font-weight: 800;
+    color: white;
+    text-align: center;
+    text-shadow: 1px 1px 3px rgba(0,0,0,0.6);
+    padding: 0 6px;
+  }
+
+  /* ── BINS ── */
+  .bins-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    width: 100%; max-width: 420px;
+  }
+  .bin {
+    border-radius: 18px;
+    padding: 12px 8px 10px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: flex-end;
+    gap: 6px;
+    min-height: clamp(100px, 26vw, 130px);
+    border: 3px solid transparent;
+    transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .bin.organico { background: linear-gradient(160deg, #e67e22cc, #d35400cc); border-color: #e67e22; }
+  .bin.papel    { background: linear-gradient(160deg, #3498dbcc, #1a6fabcc); border-color: #3498db; }
+  .bin.plastico { background: linear-gradient(160deg, #27ae60cc, #1a7a42cc); border-color: #27ae60; }
+  .bin.general  { background: linear-gradient(160deg, #7f8c8dcc, #5d6d7ecc); border-color: #7f8c8d; }
+
+  .bin.highlight {
+    transform: scale(1.06);
+    box-shadow: 0 0 30px rgba(255,255,255,0.5);
+    border-color: white;
+  }
+  .bin.correct-flash {
+    animation: correct-anim 0.5s ease;
+  }
+  .bin.wrong-flash {
+    animation: wrong-anim 0.4s ease;
+  }
+  @keyframes correct-anim {
+    0%,100% { transform: scale(1); }
+    50% { transform: scale(1.12); background: rgba(100,255,100,0.5); }
+  }
+  @keyframes wrong-anim {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-8px); }
+    75% { transform: translateX(8px); }
+  }
+
+  .bin-emoji { font-size: clamp(2rem, 8vw, 3rem); }
+  .bin-label {
+    font-family: 'Baloo 2', cursive;
+    font-size: clamp(0.7rem, 3vw, 0.9rem);
+    font-weight: 800;
+    color: white;
+    text-shadow: 1px 1px 3px rgba(0,0,0,0.5);
+    text-align: center;
+  }
+
+  /* ── FLOATING FEEDBACK ── */
+  .feedback-float {
+    position: fixed;
+    top: 30%;
+    left: 50%;
+    transform: translateX(-50%) scale(0);
+    font-size: clamp(3rem, 15vw, 6rem);
+    z-index: 999;
+    pointer-events: none;
+    transition: transform 0.2s, opacity 0.3s;
+    filter: drop-shadow(0 4px 12px rgba(0,0,0,0.4));
+  }
+  .feedback-float.show {
+    transform: translateX(-50%) scale(1);
+    animation: float-up 0.8s ease forwards;
+  }
+  @keyframes float-up {
+    0% { transform: translateX(-50%) scale(1) translateY(0); opacity: 1; }
+    100% { transform: translateX(-50%) scale(1.3) translateY(-80px); opacity: 0; }
+  }
+
+  /* ── WIN SCREEN ── */
+  #win {
+    background: linear-gradient(160deg, #0f3460 0%, #16213e 100%);
+    text-align: center;
+    gap: 16px;
+  }
+  .win-title {
+    font-family: 'Baloo 2', cursive;
+    font-size: clamp(2rem, 9vw, 3.5rem);
+    color: var(--star);
+    text-shadow: 0 0 30px rgba(241,196,15,0.7);
+  }
+  .win-stars {
+    font-size: clamp(2.5rem, 12vw, 5rem);
+    letter-spacing: 8px;
+    animation: stars-pop 0.5s 0.3s both;
+  }
+  @keyframes stars-pop {
+    from { transform: scale(0) rotate(-20deg); }
+    to { transform: scale(1) rotate(0deg); }
+  }
+  .win-score {
+    font-family: 'Baloo 2', cursive;
+    font-size: clamp(1.3rem, 6vw, 2rem);
+    color: white;
+  }
+  .confetti-wrap {
+    position: fixed; inset: 0; pointer-events: none; z-index: 5;
+    overflow: hidden;
+  }
+  .confetti-piece {
+    position: absolute;
+    width: 12px; height: 12px;
+    border-radius: 2px;
+    animation: confetti-fall linear both;
+    top: -20px;
+  }
+  @keyframes confetti-fall {
+    to { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+  }
+
+  .btn-restart {
+    font-family: 'Baloo 2', cursive;
+    font-size: clamp(1.1rem, 4.5vw, 1.5rem);
+    font-weight: 900;
+    padding: 14px 40px;
+    border-radius: 50px;
+    border: none;
+    background: linear-gradient(135deg, #f1c40f, #e67e22);
+    color: #1a1a2e;
+    cursor: pointer;
+    box-shadow: 0 6px 25px rgba(241,196,15,0.5);
+  }
+
+  /* dragging ghost element */
+  #drag-ghost {
+    position: fixed;
+    pointer-events: none;
+    z-index: 9999;
+    font-size: 4rem;
+    transform: translate(-50%, -50%) scale(1.2) rotate(8deg);
+    display: none;
+    filter: drop-shadow(0 8px 16px rgba(0,0,0,0.5));
+  }
+</style>
+</head>
+<body>
+
+<!-- Stars BG -->
+<div class="stars" id="stars"></div>
+
+<!-- Drag ghost -->
+<div id="drag-ghost"></div>
+
+<!-- Feedback float -->
+<div class="feedback-float" id="feedback"></div>
+
+<!-- Confetti container -->
+<div class="confetti-wrap" id="confetti"></div>
+
+<!-- ══ INTRO ══ -->
+<div class="screen" id="intro">
+  <span class="logo-emoji">🗑️</span>
+  <div class="logo-title">Magic Trash</div>
+  <div style="font-family:'Baloo 2',cursive; color:#f1c40f; font-size:clamp(0.8rem,3.2vw,1.05rem); letter-spacing:2px; margin-top:-4px; margin-bottom:2px; opacity:0.9;">🏫 CBTis 109 • Durango</div>
+  <div class="intro-sub">¡Arrastra la basura<br>al bote correcto! 🌍</div>
+  <button class="btn-play" onclick="startGame()">¡JUGAR! 🎮</button>
+  <div style="color:rgba(255,255,255,0.25); font-size:0.68rem; position:absolute; bottom:14px; font-family:'Nunito',sans-serif; letter-spacing:1px;">Magic Trash © CBTis 109 — Durango</div>
+</div>
+
+<!-- ══ GAME ══ -->
+<div class="screen hidden" id="game">
+  <div class="hud">
+    <div class="hud-score">⭐ <span id="score">0</span></div>
+    <div class="hud-lives" id="lives">❤️❤️❤️</div>
+  </div>
+  <div class="progress-bar-wrap"><div class="progress-bar" id="progress-bar"></div></div>
+
+  <div class="trash-stage">
+    <div class="trash-question">¿Dónde va esta basura?</div>
+    <div class="trash-item" id="trash-item">
+      <span id="trash-emoji">🍌</span>
+      <div class="trash-item-name" id="trash-name">Cáscara</div>
+    </div>
+  </div>
+
+  <div class="bins-grid">
+    <div class="bin organico" data-cat="organico" id="bin-organico">
+      <div class="bin-emoji">🌿</div>
+      <div class="bin-label">🟤 Orgánico</div>
+    </div>
+    <div class="bin papel" data-cat="papel" id="bin-papel">
+      <div class="bin-emoji">📄</div>
+      <div class="bin-label">🔵 Papel</div>
+    </div>
+    <div class="bin plastico" data-cat="plastico" id="bin-plastico">
+      <div class="bin-emoji">🍶</div>
+      <div class="bin-label">🟢 Plástico</div>
+    </div>
+    <div class="bin general" data-cat="general" id="bin-general">
+      <div class="bin-emoji">🗑️</div>
+      <div class="bin-label">⚫ General</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ WIN ══ -->
+<div class="screen hidden" id="win">
+  <div style="font-size: clamp(3rem,16vw,7rem)">🏆</div>
+  <div class="win-title">¡Ganaste!</div>
+  <div class="win-stars" id="win-stars">⭐⭐⭐</div>
+  <div class="win-score">Puntos: <span id="final-score">0</span></div>
+  <div style="color:#a0c4ff; font-size:clamp(0.9rem,3.5vw,1.1rem); max-width:280px;">
+    ¡Eres un superhéroe del reciclaje! 🦸‍♀️🌍
+  </div>
+  <div style="font-family:'Baloo 2',cursive; color:#f1c40f; font-size:clamp(0.75rem,3vw,0.9rem); opacity:0.7; letter-spacing:1px;">🏫 CBTis 109 • Magic Trash</div>
+  <button class="btn-restart" onclick="restartGame()">¡Otra vez! 🔄</button>
+</div>
+
+<script>
+const ITEMS = [
+  { emoji:'🍌', name:'Cáscara de plátano', cat:'organico' },
+  { emoji:'🍎', name:'Corazón de manzana', cat:'organico' },
+  { emoji:'🥕', name:'Restos de verdura',  cat:'organico' },
+  { emoji:'🍞', name:'Pan viejo',          cat:'organico' },
+  { emoji:'🌿', name:'Hojas y ramas',      cat:'organico' },
+  { emoji:'🥚', name:'Cáscara de huevo',   cat:'organico' },
+  { emoji:'📰', name:'Periódico',          cat:'papel' },
+  { emoji:'📦', name:'Caja de cartón',     cat:'papel' },
+  { emoji:'📄', name:'Hoja de papel',      cat:'papel' },
+  { emoji:'📚', name:'Cuaderno viejo',     cat:'papel' },
+  { emoji:'🥛', name:'Cartón de leche',    cat:'papel' },
+  { emoji:'🍶', name:'Botella de agua',    cat:'plastico' },
+  { emoji:'🥤', name:'Vaso de plástico',   cat:'plastico' },
+  { emoji:'🛍️', name:'Bolsa de plástico', cat:'plastico' },
+  { emoji:'🧴', name:'Envase de shampoo',  cat:'plastico' },
+  { emoji:'🍬', name:'Envoltura de dulce', cat:'plastico' },
+  { emoji:'🍟', name:'Bolsa de papas',     cat:'plastico' },
+  { emoji:'🩹', name:'Curita usada',       cat:'general' },
+  { emoji:'🖊️', name:'Pluma seca',        cat:'general' },
+  { emoji:'🧻', name:'Papel de baño',      cat:'general' },
+  { emoji:'🪥', name:'Cepillo de dientes', cat:'general' },
+  { emoji:'🧤', name:'Guante desechable',  cat:'general' },
+];
+
+let queue = [], score = 0, lives = 3, current = null;
+const TOTAL = 10;
+
+// Generate stars
+(function(){
+  const s = document.getElementById('stars');
+  for(let i=0;i<60;i++){
+    const d = document.createElement('div');
+    d.className = 'star';
+    const size = Math.random()*3+1;
+    d.style.cssText = `width:${size}px;height:${size}px;top:${Math.random()*100}%;left:${Math.random()*100}%;animation-delay:${Math.random()*2}s;animation-duration:${1+Math.random()*2}s`;
+    s.appendChild(d);
+  }
+})();
+
+function shuffle(arr){ return [...arr].sort(()=>Math.random()-0.5); }
+
+function startGame(){
+  score=0; lives=3; queue=shuffle(ITEMS).slice(0,TOTAL);
+  document.getElementById('score').textContent='0';
+  updateLives();
+  document.getElementById('intro').classList.add('hidden');
+  document.getElementById('game').classList.remove('hidden');
+  nextItem();
+}
+
+function nextItem(){
+  if(queue.length===0){ endGame(); return; }
+  current = queue.shift();
+  document.getElementById('trash-emoji').textContent = current.emoji;
+  document.getElementById('trash-name').textContent = current.name;
+  updateProgress();
+
+  // Reset item position
+  const el = document.getElementById('trash-item');
+  el.style.transform = '';
+  el.style.opacity = '1';
+}
+
+function updateProgress(){
+  const done = TOTAL - queue.length - 1;
+  const pct = Math.max(0, (done / TOTAL) * 100);
+  document.getElementById('progress-bar').style.width = pct + '%';
+}
+
+function updateLives(){
+  document.getElementById('lives').textContent = '❤️'.repeat(lives) + '🖤'.repeat(3-lives);
+}
+
+function showFeedback(emoji){
+  const el = document.getElementById('feedback');
+  el.textContent = emoji;
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'), 900);
+}
+
+function handleDrop(cat){
+  const bin = document.getElementById('bin-' + cat);
+  if(cat === current.cat){
+    score += 10;
+    document.getElementById('score').textContent = score;
+    bin.classList.add('correct-flash');
+    showFeedback('✅');
+    setTimeout(()=>{
+      bin.classList.remove('correct-flash');
+      nextItem();
+    }, 600);
+  } else {
+    lives--;
+    updateLives();
+    bin.classList.add('wrong-flash');
+    showFeedback('❌');
+    setTimeout(()=>{
+      bin.classList.remove('wrong-flash');
+      if(lives <= 0){ endGame(); } else { nextItem(); }
+    }, 600);
+  }
+}
+
+function endGame(){
+  document.getElementById('game').classList.add('hidden');
+  document.getElementById('win').classList.remove('hidden');
+  document.getElementById('final-score').textContent = score;
+  const stars = score >= 80 ? '⭐⭐⭐' : score >= 50 ? '⭐⭐' : '⭐';
+  document.getElementById('win-stars').textContent = stars;
+  launchConfetti();
+}
+
+function restartGame(){
+  document.getElementById('win').classList.add('hidden');
+  document.getElementById('confetti').innerHTML = '';
+  startGame();
+}
+
+// ── TOUCH / MOUSE DRAG ──
+let dragging = false, ghost = document.getElementById('drag-ghost');
+let startX, startY, trashEl;
+
+function getPos(e){ 
+  return e.touches ? {x: e.touches[0].clientX, y: e.touches[0].clientY}
+                   : {x: e.clientX, y: e.clientY};
+}
+
+function getBinAt(x, y){
+  const bins = document.querySelectorAll('.bin');
+  for(const bin of bins){
+    const r = bin.getBoundingClientRect();
+    if(x>=r.left && x<=r.right && y>=r.top && y<=r.bottom) return bin;
+  }
+  return null;
+}
+
+document.getElementById('trash-item').addEventListener('touchstart', dragStart, {passive:false});
+document.getElementById('trash-item').addEventListener('mousedown', dragStart);
+
+function dragStart(e){
+  if(!current) return;
+  e.preventDefault();
+  dragging = true;
+  trashEl = document.getElementById('trash-item');
+  const pos = getPos(e);
+  ghost.textContent = current.emoji;
+  ghost.style.display = 'block';
+  ghost.style.left = pos.x + 'px';
+  ghost.style.top = pos.y + 'px';
+  trashEl.classList.add('dragging');
+  // Highlight bins
+  document.querySelectorAll('.bin').forEach(b=>b.classList.add('highlight'));
+}
+
+function dragMove(e){
+  if(!dragging) return;
+  e.preventDefault();
+  const pos = getPos(e);
+  ghost.style.left = pos.x + 'px';
+  ghost.style.top = pos.y + 'px';
+}
+
+function dragEnd(e){
+  if(!dragging) return;
+  dragging = false;
+  ghost.style.display = 'none';
+  trashEl.classList.remove('dragging');
+  document.querySelectorAll('.bin').forEach(b=>b.classList.remove('highlight'));
+
+  const pos = e.changedTouches
+    ? {x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY}
+    : {x: e.clientX, y: e.clientY};
+
+  const bin = getBinAt(pos.x, pos.y);
+  if(bin) handleDrop(bin.dataset.cat);
+}
+
+document.addEventListener('touchmove', dragMove, {passive:false});
+document.addEventListener('mousemove', dragMove);
+document.addEventListener('touchend', dragEnd);
+document.addEventListener('mouseup', dragEnd);
+
+// Tap-to-select fallback for accessibility
+document.querySelectorAll('.bin').forEach(bin=>{
+  bin.addEventListener('click', ()=>{
+    if(current && !dragging) handleDrop(bin.dataset.cat);
+  });
+});
+
+// Confetti
+function launchConfetti(){
+  const wrap = document.getElementById('confetti');
+  wrap.innerHTML = '';
+  const colors = ['#f1c40f','#e74c3c','#3498db','#2ecc71','#9b59b6','#e67e22'];
+  for(let i=0;i<80;i++){
+    const p = document.createElement('div');
+    p.className = 'confetti-piece';
+    p.style.cssText = `
+      left:${Math.random()*100}%;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      animation: confetti-fall ${1.5+Math.random()*2}s ${Math.random()*1}s linear both;
+      width:${8+Math.random()*10}px; height:${8+Math.random()*10}px;
+      border-radius:${Math.random()>0.5?'50%':'2px'};
+    `;
+    wrap.appendChild(p);
+  }
+}
+</script>
+</body>
+</html>
